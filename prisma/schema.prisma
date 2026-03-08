@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Account {
+  id        String        @id @default(uuid())
+  ownerName String
+  createdAt DateTime      @default(now())
+  balances  AccountBalance[]
+  sentTxs   Transaction[] @relation("SentTransactions")
+  receivedTxs Transaction[] @relation("ReceivedTransactions")
+  ledgerEntries LedgerEntry[]
+}
+
+model AccountBalance {
+  id        String  @id @default(uuid())
+  account   Account @relation(fields: [accountId], references: [id])
+  accountId String
+  currency  String
+  balance   Decimal @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, currency])
+}
+
+model Transaction {
+  id                    String   @id @default(uuid())
+  sender                Account  @relation("SentTransactions", fields: [senderAccountId], references: [id])
+  senderAccountId       String
+  recipient             Account  @relation("ReceivedTransactions", fields: [recipientAccountId], references: [id])
+  recipientAccountId    String
+
+  sourceCurrency        String
+  destinationCurrency   String
+
+  sourceAmount          Decimal
+  destinationAmount     Decimal?
+  fxRate                Decimal?
+
+  status                String @default("initiated")
+  providerReference     String? @unique
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @default(now())
+  completedAt           DateTime?
+  failedAt              DateTime?
+
+  ledgerEntries         LedgerEntry[]
+  statusHistory         TransactionStatusHistory[]
+}
+
+model LedgerEntry {
+  id            String      @id @default(uuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  transactionId String
+  account       Account     @relation(fields: [accountId], references: [id])
+  accountId     String
+
+  currency      String
+  amount        Decimal
+  entryType     EntryType
+  createdAt     DateTime @default(now())
+}
+
+model FXQuote {
+  id          String   @id @default(uuid())
+  fromCurrency String
+  toCurrency   String
+  rate        Decimal
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model WebhookEvent {
+  id                String   @id @default(uuid())
+  providerReference String?
+  payload           Json
+  headers           Json
+  processed         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+}
+
+model IdempotencyKey {
+  id        String @id @default(uuid())
+  key       String @unique
+  response  Json?
+  createdAt DateTime @default(now())
+}
+
+model TransactionStatusHistory {
+  id            String      @id @default(uuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  transactionId String
+  oldStatus     String?
+  newStatus     String?
+  changedAt     DateTime @default(now())
+}
+
+enum EntryType {
+  debit
+  credit
+}
