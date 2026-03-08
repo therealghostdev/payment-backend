@@ -31,7 +31,7 @@ docker compose version
 
 ```bash
 git clone <repo-url>
-cd payments-system
+cd payments-backend
 ```
 
 ### 2. Set up environment variables
